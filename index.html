@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Block Puzzle</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Arial Black', Arial, sans-serif;
+            background: linear-gradient(135deg, #4a5a8f 0%, #3d4d7a 100%);
+            touch-action: none;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+
+        #loadingScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #4a5a8f 0%, #3d4d7a 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        #loadingScreen h1 {
+            color: #ffd700;
+            font-size: 3em;
+            margin-bottom: 40px;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        #progressBarContainer {
+            width: 80%;
+            max-width: 400px;
+            height: 30px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            overflow: hidden;
+            border: 3px solid #ffd700;
+        }
+
+        #progressBar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #ffd700, #ffed4e);
+            transition: width 0.1s ease;
+            box-shadow: 0 0 20px #ffd700;
+        }
+
+        #loadingText {
+            color: #fff;
+            font-size: 1.5em;
+            margin-top: 20px;
+            font-weight: bold;
+        }
+
+        #startMenu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #4a5a8f 0%, #3d4d7a 100%);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1999;
+        }
+
+        #startMenu h1 {
+            color: #ffd700;
+            font-size: 3.5em;
+            margin-bottom: 60px;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        #startButton {
+            background: linear-gradient(135deg, #ff6b6b, #ff5252);
+            color: white;
+            border: none;
+            padding: 25px 80px;
+            font-size: 2.5em;
+            font-weight: bold;
+            border-radius: 15px;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+            transition: transform 0.2s;
+        }
+
+        #startButton:active {
+            transform: scale(0.95);
+        }
+
+        #gameContainer {
+            display: none;
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(135deg, #4a5a8f 0%, #3d4d7a 100%);
+        }
+
+        #scoreDisplay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 2em;
+            font-weight: bold;
+            color: #ffd700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.8);
+            z-index: 100;
+        }
+
+        #settingsBtn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            border-radius: 10px;
+            font-size: 1.5em;
+            color: white;
+            z-index: 100;
+        }
+
+        #gridContainer {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) translateY(-30px);
+            background: rgba(30, 40, 70, 0.85);
+            padding: 12px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+        }
+
+        #gameGrid {
+            display: grid;
+            grid-template-columns: repeat(8, 42px);
+            grid-template-rows: repeat(8, 42px);
+            gap: 3px;
+        }
+
+        .cell {
+            width: 42px;
+            height: 42px;
+            background: rgba(50, 60, 90, 0.7);
+            border-radius: 5px;
+            position: relative;
+        }
+
+        .cell.filled-red {
+            background: linear-gradient(135deg, #ff5252 0%, #d32f2f 100%);
+            box-shadow: inset 0 -4px 0 rgba(0,0,0,0.3), inset 0 4px 0 rgba(255,255,255,0.4);
+        }
+
+        .cell.filled-green {
+            background: linear-gradient(135deg, #66bb6a 0%, #43a047 100%);
+            box-shadow: inset 0 -4px 0 rgba(0,0,0,0.3), inset 0 4px 0 rgba(255,255,255,0.4);
+        }
+
+        .cell.preview {
+            background: rgba(255, 255, 255, 0.6) !important;
+            box-shadow: 0 0 15px rgba(255,255,255,0.9) !important;
+        }
+
+        .cell.clearing {
+            animation: clearAnim 0.3s ease;
+        }
+
+        @keyframes clearAnim {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.8; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        .particle {
+            position: fixed;
+            width: 8px;
+            height: 8px;
+            background: white;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            box-shadow: 0 0 10px white;
+        }
+
+        #piecesContainer {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            z-index: 50;
+        }
+
+        .pieceWrapper {
+            background: rgba(30, 40, 70, 0.7);
+            border-radius: 12px;
+            padding: 15px;
+            min-width: 90px;
+            min-height: 90px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.4);
+        }
+
+        .piece {
+            display: grid;
+            gap: 2px;
+            cursor: grab;
+            touch-action: none;
+        }
+
+        .piece:active {
+            cursor: grabbing;
+        }
+
+        .piece.used {
+            opacity: 0.3;
+            pointer-events: none;
+        }
+
+        .piece-cell {
+            width: 28px;
+            height: 28px;
+            border-radius: 4px;
+        }
+
+        .piece-cell.filled-red {
+            background: linear-gradient(135deg, #ff5252 0%, #d32f2f 100%);
+            box-shadow: inset 0 -3px 0 rgba(0,0,0,0.3), inset 0 3px 0 rgba(255,255,255,0.4);
+        }
+
+        .piece-cell.filled-green {
+            background: linear-gradient(135deg, #66bb6a 0%, #43a047 100%);
+            box-shadow: inset 0 -3px 0 rgba(0,0,0,0.3), inset 0 3px 0 rgba(255,255,255,0.4);
+        }
+
+        .piece-cell.empty {
+            background: transparent;
+        }
+
+        #draggingPiece {
+            position: fixed;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+            gap: 2px;
+            opacity: 0.95;
+        }
+
+        #draggingPiece .piece-cell {
+            width: 28px;
+            height: 28px;
+        }
+
+        #gameOverScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1998;
+        }
+
+        #gameOverScreen h1 {
+            color: #ff5252;
+            font-size: 4em;
+            margin-bottom: 30px;
+            text-shadow: 0 4px 10px rgba(255,82,82,0.5);
+        }
+
+        #finalScore {
+            color: #ffd700;
+            font-size: 2.5em;
+            margin-bottom: 50px;
+        }
+
+        .gameOverButton {
+            background: linear-gradient(135deg, #66bb6a, #43a047);
+            color: white;
+            border: none;
+            padding: 20px 50px;
+            font-size: 1.8em;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div id="loadingScreen">
+        <h1>🎮 BLOCK PUZZLE</h1>
+        <div id="progressBarContainer">
+            <div id="progressBar"></div>
+        </div>
+        <p id="loadingText">Loading... 0%</p>
+    </div>
+
+    <div id="startMenu">
+        <h1>BLOCK PUZZLE</h1>
+        <button id="startButton">START</button>
+    </div>
+
+    <div id="gameContainer">
+        <div id="scoreDisplay">
+            <span>👑</span>
+            <span id="score">0</span>
+        </div>
+        <button id="settingsBtn">⚙️</button>
+
+        <div id="gridContainer">
+            <div id="gameGrid"></div>
+        </div>
+
+        <div id="piecesContainer"></div>
+        <div id="draggingPiece"></div>
+    </div>
+
+    <div id="gameOverScreen">
+        <h1>GAME OVER</h1>
+        <p id="finalScore">Score: 0</p>
+        <button class="gameOverButton" id="restartButton">RESTART</button>
+    </div>
+
+    <script>
+        // Loading
+        let progress = 0;
+        const bar = document.getElementById('progressBar');
+        const txt = document.getElementById('loadingText');
+        
+        function load() {
+            const t = setInterval(() => {
+                progress += 4;
+                bar.style.width = progress + '%';
+                txt.textContent = `Loading... ${progress}%`;
+                if (progress >= 100) {
+                    clearInterval(t);
+                    setTimeout(() => {
+                        document.getElementById('loadingScreen').style.display = 'none';
+                        document.getElementById('startMenu').style.display = 'flex';
+                    }, 200);
+                }
+            }, 25);
+        }
+        load();
+
+        // Game vars
+        const SIZE = 8;
+        let grid = [];
+        let score = 0;
+        let pieces = [null, null, null];
+        let dragging = null;
+        let dragIndex = -1;
+        let gridRect;
+
+        // 30+ different shapes
+        const SHAPES = [
+            [[1]], // 1x1
+            [[1,1]], [[1],[1]], // 1x2, 2x1
+            [[1,1,1]], [[1],[1],[1]], // 1x3, 3x1
+            [[1,1,1,1]], [[1],[1],[1],[1]], // 1x4, 4x1
+            [[1,1,1,1,1]], [[1],[1],[1],[1],[1]], // 1x5, 5x1
+            [[1,1],[1,1]], // 2x2 square
+            [[1,1,1],[1,0,0]], [[1,1,1],[0,0,1]], [[1,0,0],[1,1,1]], [[0,0,1],[1,1,1]], // L shapes
+            [[1,1],[1,0],[1,0]], [[1,1],[0,1],[0,1]], [[1,0],[1,0],[1,1]], [[0,1],[0,1],[1,1]], // L vertical
+            [[1,1,0],[0,1,1]], [[0,1,1],[1,1,0]], // Z shapes
+            [[1,0],[1,1],[0,1]], [[0,1],[1,1],[1,0]], // Z vertical
+            [[1,1,1],[0,1,0]], [[0,1,0],[1,1,1]], // T shapes
+            [[1,0],[1,1],[1,0]], [[0,1],[1,1],[0,1]], // T vertical
+            [[1,1,1],[1,0,1]], [[1,0,1],[1,1,1]], // U shapes
+            [[1,1],[1,0],[1,1]], [[1,1],[0,1],[1,1]], // U vertical
+            [[1,1,0],[1,1,0]], [[0,1,1],[0,1,1]], // Plus variations
+            [[1,1],[1,1],[1,0]], [[1,1],[1,1],[0,1]], // 3x2 shapes
+        ];
+
+        function init() {
+            grid = Array(SIZE).fill().map(() => Array(SIZE).fill(0));
+            const gridEl = document.getElementById('gameGrid');
+            gridEl.innerHTML = '';
+            
+            for (let r = 0; r < SIZE; r++) {
+                for (let c = 0; c < SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+                    gridEl.appendChild(cell);
+                }
+            }
+            
+            updateGridRect();
+            
+            // Generate initial 3 pieces
+            for (let i = 0; i < 3; i++) {
+                genPiece(i);
+            }
+            
+            updateScore();
+        }
+
+        function updateGridRect() {
+            gridRect = document.getElementById('gridContainer').getBoundingClientRect();
+        }
+
+        // Generate piece for specific position
+        function genPiece(index) {
+            const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+            const color = Math.random() > 0.5 ? 'red' : 'green';
+            pieces[index] = { shape, color, used: false };
+            
+            const cont = document.getElementById('piecesContainer');
+            const wrappers = cont.querySelectorAll('.pieceWrapper');
+            
+            if (wrappers[index]) {
+                wrappers[index].innerHTML = '';
+                wrappers[index].appendChild(makePieceEl(shape, color, index));
+            } else {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'pieceWrapper';
+                wrapper.appendChild(makePieceEl(shape, color, index));
+                cont.appendChild(wrapper);
+            }
+        }
+
+        function makePieceEl(shape, color, idx) {
+            const div = document.createElement('div');
+            div.className = 'piece';
+            div.dataset.idx = idx;
+            
+            const rows = shape.length;
+            const cols = shape[0].length;
+            div.style.gridTemplateColumns = `repeat(${cols}, 28px)`;
+            div.style.gridTemplateRows = `repeat(${rows}, 28px)`;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = shape[r][c] ? `piece-cell filled-${color}` : 'piece-cell empty';
+                    div.appendChild(cell);
+                }
+            }
+
+            div.addEventListener('touchstart', startDrag, {passive: false});
+            div.addEventListener('mousedown', startDrag);
+            return div;
+        }
+
+        function startDrag(e) {
+            e.preventDefault();
+            const idx = parseInt(e.currentTarget.dataset.idx);
+            if (pieces[idx].used) return;
+
+            dragIndex = idx;
+            dragging = pieces[idx];
+
+            const drag = document.getElementById('draggingPiece');
+            drag.innerHTML = '';
+            drag.style.display = 'grid';
+            
+            const shape = dragging.shape;
+            const rows = shape.length;
+            const cols = shape[0].length;
+            drag.style.gridTemplateColumns = `repeat(${cols}, 28px)`;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = shape[r][c] ? `piece-cell filled-${dragging.color}` : 'piece-cell empty';
+                    drag.appendChild(cell);
+                }
+            }
+
+            document.addEventListener('touchmove', onDrag, {passive: false});
+            document.addEventListener('mousemove', onDrag);
+            document.addEventListener('touchend', endDrag);
+            document.addEventListener('mouseup', endDrag);
+
+            onDrag(e);
+        }
+
+        function onDrag(e) {
+            e.preventDefault();
+            if (!dragging) return;
+
+            const touch = e.touches ? e.touches[0] : e;
+            const drag = document.getElementById('draggingPiece');
+            
+            const offsetX = (dragging.shape[0].length * 28) / 2;
+            const offsetY = (dragging.shape.length * 28) / 2;
+            
+            drag.style.left = (touch.clientX - offsetX) + 'px';
+            drag.style.top = (touch.clientY - offsetY) + 'px';
+
+            showPreview(touch.clientX, touch.clientY);
+        }
+
+        function showPreview(x, y) {
+            document.querySelectorAll('.cell').forEach(c => c.classList.remove('preview'));
+
+            updateGridRect();
+            const cellSize = 45;
+            const relX = x - gridRect.left - 12;
+            const relY = y - gridRect.top - 12;
+            
+            const col = Math.round(relX / cellSize);
+            const row = Math.round(relY / cellSize);
+
+            if (canPlace(row, col, dragging.shape)) {
+                const shape = dragging.shape;
+                for (let r = 0; r < shape.length; r++) {
+                    for (let c = 0; c < shape[r].length; c++) {
+                        if (shape[r][c]) {
+                            const tr = row + r;
+                            const tc = col + c;
+                            if (tr >= 0 && tr < SIZE && tc >= 0 && tc < SIZE) {
+                                const cell = document.querySelector(`[data-r="${tr}"][data-c="${tc}"]`);
+                                if (cell) cell.classList.add('preview');
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        function endDrag(e) {
+            if (!dragging) return;
+
+            const touch = e.changedTouches ? e.changedTouches[0] : e;
+            
+            updateGridRect();
+            const cellSize = 45;
+            const relX = touch.clientX - gridRect.left - 12;
+            const relY = touch.clientY - gridRect.top - 12;
+            
+            const col = Math.round(relX / cellSize);
+            const row = Math.round(relY / cellSize);
+
+            if (canPlace(row, col, dragging.shape)) {
+                place(row, col, dragging);
+                
+                // Score for placing
+                score += 10;
+                updateScore();
+                
+                // IMPORTANT: Generate new piece in SAME position immediately!
+                genPiece(dragIndex);
+                
+                // Clear lines
+                setTimeout(() => {
+                    clearLines();
+                    
+                    // Check game over
+                    setTimeout(() => {
+                        if (checkGameOver()) {
+                            gameOver();
+                        }
+                    }, 50);
+                }, 50);
+            }
+
+            document.getElementById('draggingPiece').style.display = 'none';
+            document.querySelectorAll('.cell').forEach(c => c.classList.remove('preview'));
+
+            dragging = null;
+            dragIndex = -1;
+
+            document.removeEventListener('touchmove', onDrag);
+            document.removeEventListener('mousemove', onDrag);
+            document.removeEventListener('touchend', endDrag);
+            document.removeEventListener('mouseup', endDrag);
+        }
+
+        function canPlace(row, col, shape) {
+            for (let r = 0; r < shape.length; r++) {
+                for (let c = 0; c < shape[r].length; c++) {
+                    if (shape[r][c]) {
+                        const tr = row + r;
+                        const tc = col + c;
+                        if (tr < 0 || tr >= SIZE || tc < 0 || tc >= SIZE || grid[tr][tc] !== 0) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        function place(row, col, piece) {
+            const code = piece.color === 'red' ? 1 : 2;
+            for (let r = 0; r < piece.shape.length; r++) {
+                for (let c = 0; c < piece.shape[r].length; c++) {
+                    if (piece.shape[r][c]) {
+                        grid[row + r][col + c] = code;
+                        const cell = document.querySelector(`[data-r="${row + r}"][data-c="${col + c}"]`);
+                        cell.className = `cell filled-${piece.color}`;
+                    }
+                }
+            }
+        }
+
+        function clearLines() {
+            let cleared = 0;
+            let toClear = new Set();
+
+            // Check rows
+            for (let r = 0; r < SIZE; r++) {
+                if (grid[r].every(v => v !== 0)) {
+                    cleared++;
+                    for (let c = 0; c < SIZE; c++) toClear.add(`${r}-${c}`);
+                }
+            }
+
+            // Check columns
+            for (let c = 0; c < SIZE; c++) {
+                let full = true;
+                for (let r = 0; r < SIZE; r++) {
+                    if (grid[r][c] === 0) { full = false; break; }
+                }
+                if (full) {
+                    cleared++;
+                    for (let r = 0; r < SIZE; r++) toClear.add(`${r}-${c}`);
+                }
+            }
+
+            if (toClear.size > 0) {
+                // Animate and create particles
+                toClear.forEach(k => {
+                    const [r,c] = k.split('-').map(Number);
+                    const cell = document.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+                    cell.classList.add('clearing');
+                    makeParticles(cell);
+                });
+
+                // Actually remove blocks
+                setTimeout(() => {
+                    toClear.forEach(k => {
+                        const [r,c] = k.split('-').map(Number);
+                        grid[r][c] = 0;
+                        const cell = document.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+                        cell.className = 'cell';
+                    });
+                }, 300);
+
+                // Score calculation
+                score += cleared * 100;
+                if (cleared >= 2) score += 50;
+                if (cleared >= 3) score += 150;
+                updateScore();
+            }
+        }
+
+        function makeParticles(cell) {
+            const rect = cell.getBoundingClientRect();
+            const cx = rect.left + rect.width/2;
+            const cy = rect.top + rect.height/2;
+
+            for (let i = 0; i < 8; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.style.left = cx + 'px';
+                p.style.top = cy + 'px';
+                document.body.appendChild(p);
+                
+                const angle = (Math.PI * 2 * i) / 8;
+                const dist = 50 + Math.random() * 30;
+                const tx = Math.cos(angle) * dist;
+                const ty = Math.sin(angle) * dist;
+                
+                p.animate([
+                    { transform: 'translate(0,0) scale(1)', opacity: 1 },
+                    { transform: `translate(${tx}px,${ty}px) scale(0)`, opacity: 0 }
+                ], { duration: 400, easing: 'ease-out' });
+                
+                setTimeout(() => p.remove(), 400);
+            }
+        }
+
+        function checkGameOver() {
+            // Check if ANY piece can fit ANYWHERE
+            for (let p of pieces) {
+                if (!p || p.used) continue;
+                for (let r = 0; r < SIZE; r++) {
+                    for (let c = 0; c < SIZE; c++) {
+                        if (canPlace(r, c, p.shape)) {
+                            return false; // Found valid move
+                        }
+                    }
+                }
+            }
+            return true; // No valid moves
+        }
+
+        function updateScore() {
+            document.getElementById('score').textContent = score;
+        }
+
+        function gameOver() {
+            document.getElementById('finalScore').textContent = `Score: ${score}`;
+            document.getElementById('gameOverScreen').style.display = 'flex';
+        }
+
+        document.getElementById('startButton').addEventListener('click', () => {
+            document.getElementById('startMenu').style.display = 'none';
+            document.getElementById('gameContainer').style.display = 'block';
+            init();
+        });
+
+        document.getElementById('restartButton').addEventListener('click', () => {
+            location.reload();
+        });
+
+        window.addEventListener('resize', updateGridRect);
+    </script>
+</body>
+</html>
